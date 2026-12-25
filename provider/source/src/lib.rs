@@ -850,10 +850,37 @@ impl std::hash::Hasher for DataHasher {
         self.0.write(bytes);
     }
 
+    // The default implementations hash the native-endian bytes, which
+    // is not portable. See icu4x#8801.
+    #[inline]
+    fn write_u32(&mut self, i: u32) {
+        self.write(&i.to_le_bytes());
+    }
+
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.write(&i.to_le_bytes());
+    }
+
     // This override is important for portability, we always need to
     // hash a usize as the same number of bytes. See icu4x#8356.
     #[inline]
     fn write_usize(&mut self, i: usize) {
         self.write_u64(i as u64);
     }
+}
+
+#[test]
+fn test_data_hasher_is_little_endian() {
+    use std::hash::Hasher;
+
+    let mut ints = DataHasher::new();
+    ints.write_usize(1);
+    ints.write_u32(2);
+
+    let mut bytes = DataHasher::new();
+    bytes.write(&[1, 0, 0, 0, 0, 0, 0, 0]);
+    bytes.write(&[2, 0, 0, 0]);
+
+    assert_eq!(ints.finish(), bytes.finish());
 }
